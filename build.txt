@@ -1,0 +1,4 @@
+gcc -std=c99 -Wall -Wextra -O2 -Iinclude -o lab4 src/*.c -lm
+
+./lab4        все задачи
+./lab4 31     одна задача (31..35)
