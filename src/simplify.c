@@ -381,12 +381,6 @@ static Node *distribute(Node *prod, Terms *parts) {
     return rebuild_product(&f);
 }
 
-static Node *expand(Node *e) {
-    Terms t = {0};
-    sum_collect(&t, e, 1);
-    return build_sum(&t);
-}
-
 Node *mk_mul(Node *a, Node *b) {
     Factors f = {0};
     f.coef = 1;
@@ -562,6 +556,14 @@ void together(Node *e, Node **num, Node **den) {
     for (int i = 0; i < d.n; i++)
         D = mk_mul(D, mk_pow(d.a[i].base, d.a[i].exp));
     free(d.a);
-    *num = expand(mk_mul(e, tree_copy(D)));
+    /* каждое слагаемое умножаем на D отдельно: его знаменатель сокращается
+       с D раньше, чем раскроются скобки */
+    Terms t = {0};
+    sum_collect(&t, e, 1);
+    Node *acc = node_num(0);
+    for (int i = 0; i < t.n; i++)
+        acc = mk_add(acc, mk_mul(with_coef(t.a[i].coef, t.a[i].term), tree_copy(D)));
+    free(t.a);
+    *num = acc;
     *den = D;
 }
