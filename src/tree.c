@@ -2,6 +2,16 @@
 #include <stdlib.h>
 #include <string.h>
 
+/* malloc с проверкой: при нехватке памяти продолжать бессмысленно */
+void *xmalloc(size_t size) {
+    void *p = malloc(size);
+    if (p == NULL) {
+        fprintf(stderr, "out of memory\n");
+        exit(1);
+    }
+    return p;
+}
+
 Node *node_new(Kind kind, Node *left, Node *right) {
     Node *e = calloc(1, sizeof(Node));
     if (e == NULL) {

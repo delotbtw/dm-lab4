@@ -123,7 +123,7 @@ static int priority(char op) {
 static int is_unary(char op) { return op == '~' || op == '#'; }
 
 static int to_rpn(const Token *in, int n, Token *out, char *err) {
-    Token *stack = malloc((n + 1) * sizeof(Token));
+    Token *stack = xmalloc((n + 1) * sizeof(Token));
     int top = -1, m = 0;
     for (int i = 0; i < n; i++) {
         Token t = in[i];
@@ -215,7 +215,7 @@ static Node *apply_op(char op, Node *l, Node *r, char *err) {
 }
 
 static Node *build_tree(const Token *rpn, int m, char *err) {
-    Node **stack = malloc((m + 1) * sizeof(Node *));
+    Node **stack = xmalloc((m + 1) * sizeof(Node *));
     int top = -1;
     for (int i = 0; i < m; i++) {
         Token t = rpn[i];
@@ -270,8 +270,8 @@ fail:
 
 Node *parse_expr(const char *s, char *err) {
     size_t len = strlen(s);
-    Token *tokens = malloc((len + 1) * sizeof(Token));
-    Token *rpn = malloc((len + 1) * sizeof(Token));
+    Token *tokens = xmalloc((len + 1) * sizeof(Token));
+    Token *rpn = xmalloc((len + 1) * sizeof(Token));
     Node *root = NULL;
     int n = tokenize(s, tokens, err);
     if (n >= 0) {
