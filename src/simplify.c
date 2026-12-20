@@ -472,39 +472,6 @@ Node *mk_log(Node *a, Node *base) {
     return node_new(N_LOG, a, base);
 }
 
-Node *simplify(Node *e) {
-    if (e == NULL)
-        return NULL;
-    Node *l = simplify(e->left), *r = simplify(e->right);
-    Kind k = e->kind;
-    if (k == N_NUM || k == N_VAR || k == N_E || k == N_PI) {
-        e->left = l;
-        e->right = r;
-        return e;
-    }
-    free(e);
-    switch (k) {
-    case N_NEG:
-        return mk_neg(l);
-    case N_INV:
-        return mk_inv(l);
-    case N_ADD:
-        return mk_add(l, r);
-    case N_SUB:
-        return mk_sub(l, r);
-    case N_MUL:
-        return mk_mul(l, r);
-    case N_DIV:
-        return mk_div(l, r);
-    case N_POW:
-        return mk_pow(l, r);
-    case N_LOG:
-        return mk_log(l, r);
-    default:
-        return mk_func(k, l);
-    }
-}
-
 /* ---------- общий знаменатель ---------- */
 
 static void den_update(Factors *d, const Node *base, double k) {

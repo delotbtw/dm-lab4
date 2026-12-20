@@ -16,8 +16,6 @@ Node *mk_pow(Node *a, Node *b);
 Node *mk_func(Kind kind, Node *a);
 Node *mk_log(Node *a, Node *base);
 
-Node *simplify(Node *e);
-
 /* Приведение к общему знаменателю: e = *num / *den (e забирается). */
 void together(Node *e, Node **num, Node **den);
 
