@@ -7,21 +7,25 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+// порог нуля в пределах, допуск сверки и сколько членов проверяем
 #define LIMIT_EPS 1e-9
 #define CHECK_EPS 1e-6
 #define TERMS 7
 
 static void show(const char *label, const Node *e) {
+    /* печать дерева с подписью */
     printf("%s", label);
     tree_print(stdout, e);
     printf("\n");
 }
 
-/* ---------- 31: построение дерева, редукция, проверка 21-30 ---------- */
+// 31: построение дерева, редукция, проверка 21-30
 
 typedef struct {
+    /* задача из 21-30 и ручной ответ к ней */
     int task;
     const char *g;
+    // 1 для ЭПФ, 0 для ОПФ
     int egf;
     double expected[TERMS];
 } GfCase;
@@ -39,8 +43,8 @@ static const GfCase CASES[] = {
     {30, "c_e^~x/(1-x)", 1, {1, 0, 1, 2, 9, 44, 265}},
 };
 
-/* a_n = G^(n)(0) для ЭПФ и G^(n)(0)/n! для ОПФ */
 static void validate(const GfCase *c) {
+    /* a_n это n-я производная в нуле, для ОПФ ещё делим на n! */
     char err[ERR_LEN];
     Node *g = parse_expr(c->g, err);
     printf("%d. %s G(x) = ", c->task, c->egf ? "ЭПФ" : "ОПФ");
@@ -57,6 +61,7 @@ static void validate(const GfCase *c) {
             printf(" [%s]", eval_status_str(st));
             ok = 0;
         } else {
+            // + 0.0 убирает -0 при печати
             double a = (c->egf ? v : v / fact) + 0.0;
             printf(" %.6g", a);
             if (fabs(a - c->expected[n]) > CHECK_EPS * (1 + fabs(c->expected[n])))
@@ -71,6 +76,7 @@ static void validate(const GfCase *c) {
 }
 
 static void task31(void) {
+    /* примеры редукции и ошибок, потом сверка 21-30 */
     printf("=== 31. Дерево выражения с редукцией и дифференцированием ===\n");
     const char *exprs[] = {
         "x + 0 - 0*y + 1*z/1",
@@ -104,9 +110,10 @@ static void task31(void) {
         validate(&CASES[i]);
 }
 
-/* ---------- 32: частная производная ---------- */
+// 32: частная производная
 
 static void task32(void) {
+    /* производные по x, y и z */
     printf("=== 32. Частная производная по заданной переменной ===\n");
     const char *exprs[] = {"x*y^2 + sin(x*y)", "x^y", "ln(x^2 + y^2)",
                            "tg(x)/ctg(y)"};
@@ -126,9 +133,10 @@ static void task32(void) {
     }
 }
 
-/* ---------- 33: вычисление по дереву со значениями из trie ---------- */
+// 33: вычисление по дереву со значениями из trie
 
 static void task33(void) {
+    /* вычисление и разная реакция на ошибки */
     printf("=== 33. Значение выражения, переменные в trie ===\n");
     Trie *vars = trie_new();
     trie_set(vars, "x", 2);
@@ -145,7 +153,7 @@ static void task33(void) {
         double v;
         char missing[NAME_LEN];
         EvalStatus st = eval(e, vars, &v, missing);
-        /* вызывающий код сам решает, что делать с каждой ошибкой */
+        // вызывающий код сам решает, что делать с ошибкой
         while (st == EVAL_NO_VAR) {
             printf("[нет %s, подставляем 1] ", missing);
             trie_set(vars, missing, 1);
@@ -160,9 +168,10 @@ static void task33(void) {
     trie_free(vars);
 }
 
-/* ---------- 34, 35: дзета-функция ---------- */
+// 34, 35: дзета-функция
 
 static void task34(void) {
+    /* сверка с точными значениями, k = 7 должен дать ошибку */
     printf("=== 34. zeta(2k) через числа Бернулли из ЭПФ x/(e^x - 1) ===\n");
     const double exact[] = {1.0 / 6, 1.0 / 90, 1.0 / 945, 1.0 / 9450, 1.0 / 93555,
                             691.0 / 638512875};
@@ -184,6 +193,7 @@ static void task34(void) {
 }
 
 static void task35(void) {
+    /* zeta(3) при разных eps */
     printf("=== 35. zeta(3) = 1/2 * sum H_n/n^2, H_n из ОПФ -ln(1-x)/(1-x) ===\n");
     const double eps[] = {1e-2, 1e-3, 1e-4, 1e-5};
     const double exact = 1.2020569031595942;
@@ -200,7 +210,9 @@ static void task35(void) {
 }
 
 int main(int argc, char **argv) {
+    /* без аргумента все задачи, иначе одна */
     int task = argc > 1 ? atoi(argv[1]) : 0;
+    // массив указателей на функции задач
     void (*tasks[])(void) = {task31, task32, task33, task34, task35};
     if (task != 0 && (task < 31 || task > 35)) {
         printf("использование: %s [31..35]\n", argv[0]);

@@ -6,6 +6,7 @@
 #define NAME_LEN 32
 
 typedef enum {
+    /* виды узлов дерева */
     N_NUM,
     N_VAR,
     N_E,
@@ -26,7 +27,9 @@ typedef enum {
 } Kind;
 
 typedef struct Node {
+    /* узел дерева выражения */
     Kind kind;
+    // value только у чисел, name только у переменных
     double value;
     char name[NAME_LEN];
     struct Node *left;

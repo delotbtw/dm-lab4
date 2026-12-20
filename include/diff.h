@@ -3,7 +3,7 @@
 
 #include "tree.h"
 
-/* редуцированное дерево частной производной de/dvar; e не меняется */
+// частная производная по var, сразу редуцированная; e не меняется
 Node *diff(const Node *e, const char *var);
 
 #endif

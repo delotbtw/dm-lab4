@@ -2,9 +2,8 @@
 #include <stdio.h>
 #include <stdlib.h>
 
-/* единственное место, которое знает алфавит: при его смене меняются только
-   эта функция и ALPHABET */
 static int letter_index(char c) {
+    /* единственное место, которое знает алфавит */
     if (c < 'a' || c > 'z')
         return -1;
     return c - 'a';
@@ -20,6 +19,7 @@ Trie *trie_new(void) {
 }
 
 int trie_set(Trie *t, const char *name, double value) {
+    /* сначала проверяем имя целиком, потом прокладываем путь */
     if (name[0] == '\0')
         return 0;
     for (const char *p = name; *p; p++)
@@ -37,6 +37,7 @@ int trie_set(Trie *t, const char *name, double value) {
 }
 
 int trie_get(const Trie *t, const char *name, double *value) {
+    /* 1, если имя нашлось, значение в *value */
     for (const char *p = name; *p && t != NULL; p++) {
         int i = letter_index(*p);
         if (i < 0)
@@ -50,6 +51,7 @@ int trie_get(const Trie *t, const char *name, double *value) {
 }
 
 void trie_free(Trie *t) {
+    /* дети, потом сам узел */
     if (t == NULL)
         return;
     for (int i = 0; i < ALPHABET; i++)

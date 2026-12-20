@@ -2,8 +2,8 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* malloc с проверкой: при нехватке памяти продолжать бессмысленно */
 void *xmalloc(size_t size) {
+    /* malloc с проверкой, без памяти дальше делать нечего */
     void *p = malloc(size);
     if (p == NULL) {
         fprintf(stderr, "out of memory\n");
@@ -13,6 +13,7 @@ void *xmalloc(size_t size) {
 }
 
 Node *node_new(Kind kind, Node *left, Node *right) {
+    /* новый узел, calloc сразу всё обнуляет */
     Node *e = calloc(1, sizeof(Node));
     if (e == NULL) {
         fprintf(stderr, "out of memory\n");
@@ -46,6 +47,7 @@ Node *tree_copy(const Node *e) {
 }
 
 void tree_free(Node *e) {
+    /* сначала дети, потом сам узел */
     if (e == NULL)
         return;
     tree_free(e->left);
@@ -57,9 +59,9 @@ int is_num(const Node *e, double value) {
     return e != NULL && e->kind == N_NUM && e->value == value;
 }
 
-/* полный порядок на деревьях: нужен, чтобы сортировать слагаемые и
-   множители и одинаковые выражения всегда оказывались рядом */
 int tree_cmp(const Node *a, const Node *b) {
+    /* сравнение деревьев как strcmp, после сортировки одинаковые
+       выражения встают рядом */
     if (a == b)
         return 0;
     if (a == NULL)
@@ -84,6 +86,7 @@ int tree_cmp(const Node *a, const Node *b) {
 int tree_equal(const Node *a, const Node *b) { return tree_cmp(a, b) == 0; }
 
 int depends_on(const Node *e, const char *var) {
+    /* есть ли в дереве переменная var */
     if (e == NULL)
         return 0;
     if (e->kind == N_VAR)
@@ -98,6 +101,7 @@ int tree_size(const Node *e) {
 }
 
 static int prec(const Node *e) {
+    /* приоритет узла, нужен для скобок при печати */
     switch (e->kind) {
     case N_ADD:
     case N_SUB:
@@ -143,6 +147,7 @@ static const char *func_name(Kind k) {
 }
 
 void tree_print(FILE *f, const Node *e) {
+    /* печать с минимумом скобок */
     int p = prec(e);
     switch (e->kind) {
     case N_NUM:
@@ -187,7 +192,7 @@ void tree_print(FILE *f, const Node *e) {
         print_child(f, e->right, prec(e->right) < p);
         return;
     case N_MUL:
-        /* c * (1/d) печатаем как c/d */
+        // c * (1/d) печатаем как c/d
         if (e->right->kind == N_DIV && is_num(e->right->left, 1)) {
             print_child(f, e->left, prec(e->left) < p);
             fputc('/', f);

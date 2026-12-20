@@ -3,19 +3,23 @@
 #include <stdlib.h>
 #include <string.h>
 
-/* ---------- суммы: список пар (коэффициент, слагаемое) ---------- */
+// суммы: список пар (коэффициент, слагаемое)
 
 typedef struct {
+    /* слагаемое coef * term */
     double coef;
-    Node *term; /* NULL означает числовое слагаемое */
+    // NULL, если слагаемое просто число
+    Node *term;
 } Term;
 
 typedef struct {
+    /* динамический массив слагаемых */
     Term *a;
     int n, cap;
 } Terms;
 
 static void terms_push(Terms *t, double coef, Node *term) {
+    /* push back с удвоением, как вектор */
     if (t->n == t->cap) {
         t->cap = t->cap ? t->cap * 2 : 8;
         t->a = realloc(t->a, t->cap * sizeof(Term));
@@ -27,8 +31,8 @@ static void terms_push(Terms *t, double coef, Node *term) {
     t->n++;
 }
 
-/* отделяет числовой множитель: 3*x -> (3, x), -x -> (-1, x), 5 -> (5, NULL) */
 static Node *split_coef(Node *e, double *coef) {
+    /* отделяет число: 3*x -> (3, x), -x -> (-1, x), 5 -> (5, NULL) */
     *coef = 1;
     for (;;) {
         if (e->kind == N_NUM) {
@@ -57,15 +61,14 @@ static int is_sum_node(const Node *e) {
     return e->kind == N_ADD || e->kind == N_SUB;
 }
 
+// нужны раньше, чем определены
 static int has_sum_factor(const Node *e);
 static Node *distribute(Node *prod, Terms *parts);
 static Node *with_coef(double coef, Node *core);
 
-/* раскладывает сумму на слагаемые; произведение, в котором есть сумма
-   в первой степени, здесь раскрывается: c*(a+b)*r -> c*a*r + c*b*r.
-   Раскрываем только на этом этапе, иначе сумма может пропасть раньше,
-   чем сократится с такой же суммой в знаменателе. */
 static void sum_collect(Terms *t, Node *e, double sign) {
+    /* раскладывает сумму на слагаемые. Скобки раскрываем только тут,
+       иначе сумма пропадёт раньше, чем сократится со знаменателем */
     Node *l = e->left, *r = e->right;
     switch (e->kind) {
     case N_ADD:
@@ -85,9 +88,11 @@ static void sum_collect(Terms *t, Node *e, double sign) {
     default: {
         double c;
         Node *rest = split_coef(e, &c);
+        // 2*(x+y): спускаемся с коэффициентом 2
         if (rest != NULL && is_sum_node(rest)) {
             sum_collect(t, rest, sign * c);
         } else if (rest != NULL && has_sum_factor(rest)) {
+            // c*(a+b)*r -> c*a*r + c*b*r
             Terms parts = {0};
             Node *other = distribute(rest, &parts);
             for (int i = 0; i < parts.n; i++) {
@@ -105,6 +110,7 @@ static void sum_collect(Terms *t, Node *e, double sign) {
 }
 
 static Node *with_coef(double coef, Node *core) {
+    /* обратно к split_coef: (3, x) -> 3*x, число всегда слева */
     if (core == NULL)
         return node_num(coef);
     if (coef == 1)
@@ -115,12 +121,13 @@ static Node *with_coef(double coef, Node *core) {
 }
 
 static int term_cmp(const void *pa, const void *pb) {
+    /* сравниваем только нечисловые части, коэффициент не важен */
     const Term *a = pa, *b = pb;
     return tree_cmp(a->term, b->term);
 }
 
-/* приведение подобных и сборка суммы обратно в бинарное дерево */
 static Node *build_sum(Terms *t) {
+    /* приводит подобные и собирает сумму обратно в дерево */
     qsort(t->a, t->n, sizeof(Term), term_cmp);
     int m = 0;
     for (int i = 0; i < t->n; i++) {
@@ -131,7 +138,7 @@ static Node *build_sum(Terms *t) {
             t->a[m++] = t->a[i];
         }
     }
-    /* отрицательную константу ставим в конец: x^2 - 1, а не -1 + x^2 */
+    // отрицательную константу в конец: x**2 - 1, а не -1 + x**2
     if (m > 1 && t->a[0].term == NULL && t->a[0].coef < 0) {
         Term c = t->a[0];
         memmove(t->a, t->a + 1, (m - 1) * sizeof(Term));
@@ -156,6 +163,7 @@ static Node *build_sum(Terms *t) {
 }
 
 Node *mk_add(Node *a, Node *b) {
+    /* расплющить, привести подобные, собрать */
     Terms t = {0};
     sum_collect(&t, a, 1);
     sum_collect(&t, b, 1);
@@ -175,20 +183,23 @@ Node *mk_neg(Node *a) {
     return build_sum(&t);
 }
 
-/* ---------- произведения: коэффициент и список (основание, степень) ---------- */
+// произведения: коэффициент и список (основание, степень)
 
 typedef struct {
+    /* множитель base**exp */
     Node *base;
     Node *exp;
 } Factor;
 
 typedef struct {
+    /* множители и общий числовой коэффициент */
     Factor *a;
     int n, cap;
     double coef;
 } Factors;
 
 static void factors_push(Factors *f, Node *base, Node *exp) {
+    /* тот же push back */
     if (f->n == f->cap) {
         f->cap = f->cap ? f->cap * 2 : 8;
         f->a = realloc(f->a, f->cap * sizeof(Factor));
@@ -205,12 +216,12 @@ static int is_int(const Node *e) {
            fabs(e->value) < 1e15;
 }
 
-/* раскладывает e^exp на множители; степень раскрывается внутрь
-   произведения только при целом показателе: (x*y)^2 = x^2*y^2,
-   а (x*y)^0.5 оставляем как есть */
 static void prod_collect(Factors *f, Node *e, Node *exp) {
+    /* раскладывает e**exp на множители. Внутрь степень заходит только
+       при целом показателе: (x*y)**2 = x**2 * y**2, а (x*y)**0.5 не трогаем */
     Node *l = e->left, *r = e->right;
     switch (e->kind) {
+    // 2**3 сразу в коэффициент
     case N_NUM:
         if (exp->kind == N_NUM) {
             double v = pow(e->value, exp->value);
@@ -222,6 +233,7 @@ static void prod_collect(Factors *f, Node *e, Node *exp) {
             }
         }
         break;
+    // (l*r)**k = l**k * r**k
     case N_MUL:
         if (!is_int(exp))
             break;
@@ -229,6 +241,7 @@ static void prod_collect(Factors *f, Node *e, Node *exp) {
         prod_collect(f, l, tree_copy(exp));
         prod_collect(f, r, exp);
         return;
+    // (l/r)**k = l**k * r**(-k)
     case N_DIV:
         if (!is_int(exp))
             break;
@@ -236,12 +249,14 @@ static void prod_collect(Factors *f, Node *e, Node *exp) {
         prod_collect(f, l, tree_copy(exp));
         prod_collect(f, r, mk_neg(exp));
         return;
+    // (#l)**k = l**(-k)
     case N_INV:
         if (!is_int(exp))
             break;
         free(e);
         prod_collect(f, l, mk_neg(exp));
         return;
+    // (-l)**k = (-1)**k * l**k
     case N_NEG:
         if (!is_int(exp))
             break;
@@ -250,6 +265,7 @@ static void prod_collect(Factors *f, Node *e, Node *exp) {
         free(e);
         prod_collect(f, l, exp);
         return;
+    // (l**r)**k = l**(r*k)
     case N_POW:
         if (!is_int(exp))
             break;
@@ -263,11 +279,13 @@ static void prod_collect(Factors *f, Node *e, Node *exp) {
 }
 
 static int factor_cmp(const void *pa, const void *pb) {
+    /* сравнение по основанию */
     const Factor *a = pa, *b = pb;
     return tree_cmp(a->base, b->base);
 }
 
 static Node *power_node(Node *base, Node *exp) {
+    /* base**1 пишем просто как base */
     if (is_num(exp, 1)) {
         tree_free(exp);
         return base;
@@ -279,9 +297,9 @@ static Node *chain_mul(Node *acc, Node *x) {
     return acc ? node_new(N_MUL, acc, x) : x;
 }
 
-/* сборка: коэффициент * (числитель / знаменатель); в знаменатель уходят
-   множители с отрицательным числовым показателем */
 static Node *rebuild_product(Factors *f) {
+    /* сборка coef * (числитель / знаменатель), отрицательные степени
+       уходят в знаменатель */
     Node *num = NULL, *den = NULL;
     for (int i = 0; i < f->n; i++) {
         Node *exp = f->a[i].exp;
@@ -308,11 +326,12 @@ static void factors_free(Factors *f) {
 }
 
 static Node *build_product(Factors *f) {
+    /* склеивает одинаковые основания и выкидывает лишнее */
     if (f->coef == 0) {
         factors_free(f);
         return node_num(0);
     }
-    /* одинаковые основания: a^p * a^q = a^(p+q) */
+    // одинаковые основания: a**p * a**q = a**(p+q)
     qsort(f->a, f->n, sizeof(Factor), factor_cmp);
     int m = 0;
     for (int i = 0; i < f->n; i++) {
@@ -324,6 +343,7 @@ static Node *build_product(Factors *f) {
         }
     }
     f->n = m;
+    // a**0, 1**p и числа в степени чисел
     m = 0;
     for (int i = 0; i < f->n; i++) {
         Factor x = f->a[i];
@@ -352,8 +372,8 @@ static Node *build_product(Factors *f) {
     return rebuild_product(f);
 }
 
-/* есть ли среди множителей числителя сумма (в первой степени) */
 static int has_sum_factor(const Node *e) {
+    /* есть ли среди множителей числителя сумма в первой степени */
     if (is_sum_node(e))
         return 1;
     if (e->kind == N_MUL)
@@ -363,9 +383,8 @@ static int has_sum_factor(const Node *e) {
     return 0;
 }
 
-/* вынимает из произведения первую сумму: её слагаемые идут в parts,
-   возвращается произведение остальных множителей */
 static Node *distribute(Node *prod, Terms *parts) {
+    /* вынимает первую сумму: её слагаемые в parts, возвращает остальное */
     Factors f = {0};
     f.coef = 1;
     prod_collect(&f, prod, node_num(1));
@@ -382,6 +401,7 @@ static Node *distribute(Node *prod, Terms *parts) {
 }
 
 Node *mk_mul(Node *a, Node *b) {
+    /* расплющить, склеить степени, собрать */
     Factors f = {0};
     f.coef = 1;
     prod_collect(&f, a, node_num(1));
@@ -390,6 +410,7 @@ Node *mk_mul(Node *a, Node *b) {
 }
 
 Node *mk_div(Node *a, Node *b) {
+    /* делитель идёт со степенью -1 */
     Factors f = {0};
     f.coef = 1;
     prod_collect(&f, a, node_num(1));
@@ -405,6 +426,8 @@ Node *mk_inv(Node *a) {
 }
 
 Node *mk_pow(Node *a, Node *b) {
+    /* сначала простые случаи, остальное как произведение */
+    // a**0 = 1 и 1**b = 1
     if (is_num(b, 0) || is_num(a, 1)) {
         tree_free(a);
         tree_free(b);
@@ -428,9 +451,11 @@ Node *mk_pow(Node *a, Node *b) {
     return build_product(&f);
 }
 
-/* ---------- функции: табличные значения в 0, 1, e, pi ---------- */
+// функции: табличные значения в 0, 1, e, pi
 
 Node *mk_func(Kind kind, Node *a) {
+    /* табличные значения и ln(e**f) = f */
+    // NAN значит табличного значения нет
     double v = NAN;
     int zero = is_num(a, 0), pi = a->kind == N_PI;
     if (kind == N_SIN && (zero || pi))
@@ -459,6 +484,7 @@ Node *mk_func(Kind kind, Node *a) {
 }
 
 Node *mk_log(Node *a, Node *base) {
+    /* log(1, b) = 0, log(a, a) = 1, log(a, e) = ln(a) */
     if (is_num(a, 1) || tree_equal(a, base)) {
         double v = is_num(a, 1) ? 0 : 1;
         tree_free(a);
@@ -472,9 +498,10 @@ Node *mk_log(Node *a, Node *base) {
     return node_new(N_LOG, a, base);
 }
 
-/* ---------- общий знаменатель ---------- */
+// общий знаменатель
 
 static void den_update(Factors *d, const Node *base, double k) {
+    /* запоминаем основание в наибольшей степени */
     for (int i = 0; i < d->n; i++) {
         if (tree_equal(d->a[i].base, base)) {
             if (d->a[i].exp->value < k)
@@ -486,6 +513,7 @@ static void den_update(Factors *d, const Node *base, double k) {
 }
 
 static void scan_den_factors(Factors *d, const Node *e) {
+    /* раскладывает знаменатель на основания */
     if (e->kind == N_MUL) {
         scan_den_factors(d, e->left);
         scan_den_factors(d, e->right);
@@ -497,6 +525,7 @@ static void scan_den_factors(Factors *d, const Node *e) {
 }
 
 static void scan_den(Factors *d, const Node *e) {
+    /* обходит сумму и собирает все знаменатели */
     switch (e->kind) {
     case N_ADD:
     case N_SUB:
@@ -517,14 +546,15 @@ static void scan_den(Factors *d, const Node *e) {
 }
 
 void together(Node *e, Node **num, Node **den) {
+    /* приводит e к виду num / den */
     Factors d = {0};
     scan_den(&d, e);
     Node *D = node_num(1);
     for (int i = 0; i < d.n; i++)
         D = mk_mul(D, mk_pow(d.a[i].base, d.a[i].exp));
     free(d.a);
-    /* каждое слагаемое умножаем на D отдельно: его знаменатель сокращается
-       с D раньше, чем раскроются скобки */
+    // каждое слагаемое умножаем на D отдельно, чтобы знаменатель
+    // сократился до раскрытия скобок
     Terms t = {0};
     sum_collect(&t, e, 1);
     Node *acc = node_num(0);

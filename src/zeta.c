@@ -8,6 +8,7 @@
 #define PI_VALUE 3.14159265358979323846
 
 ZetaStatus zeta_even(int k, double eps, double *zeta, double *bernoulli) {
+    /* zeta(2k) по формуле Эйлера, B_2k как 2k-я производная ЭПФ в нуле */
     if (k < 1 || k > ZETA_K_MAX || eps <= 0)
         return ZETA_BAD_ARG;
     char err[ERR_LEN];
@@ -17,7 +18,7 @@ ZetaStatus zeta_even(int k, double eps, double *zeta, double *bernoulli) {
         tree_free(g);
         g = d;
     }
-    /* в нуле у G^(2k) неопределённость 0/0, поэтому берём предел */
+    // в нуле там 0/0, поэтому предел
     double b;
     EvalStatus st = limit_at(g, "x", 0, eps, &b);
     tree_free(g);
@@ -34,10 +35,12 @@ ZetaStatus zeta_even(int k, double eps, double *zeta, double *bernoulli) {
 }
 
 ZetaStatus zeta3(double eps, double *zeta, long *terms) {
+    /* zeta(3) с точностью eps, H_n как значение в нуле */
     if (eps <= 0)
         return ZETA_BAD_ARG;
     char err[ERR_LEN];
-    /* t = G^(n)/n!; переход t -> t'/(n+1) не даёт расти факториалу */
+    // t это n-я производная G, делённая на n!; делим на n каждый шаг,
+    // чтобы факториал не переполнил double
     Node *t = parse_expr("~ln(1-x)/(1-x)", err);
     Trie *vars = trie_new();
     trie_set(vars, "x", 0);
@@ -55,8 +58,9 @@ ZetaStatus zeta3(double eps, double *zeta, long *terms) {
             break;
         }
         sum += h / ((double)n * n);
-        /* хвост ряда: 1/2 * sum_{m>n} H_m/m^2 <= (ln n + 2)/(2n) */
+        // хвост: 1/2 * sum_{m>n} H_m/m**2 <= (ln n + 2)/(2n)
     } while ((log((double)n) + 2) / (2.0 * n) >= eps);
+    // чистим за собой память :)
     tree_free(t);
     trie_free(vars);
     *zeta = sum / 2;

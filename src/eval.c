@@ -6,10 +6,13 @@
 
 #define E_VALUE 2.71828182845904523536
 #define PI_VALUE 3.14159265358979323846
+// порог нуля для tg и ctg
 #define ZERO_EPS 1e-12
+// чтобы Лопиталь точно закончился
 #define MAX_LHOPITAL 200
 
 EvalStatus eval(const Node *e, const Trie *vars, double *out, char *missing) {
+    /* сначала дети, потом узел; ошибка сразу идёт наверх */
     double l = 0, r = 0;
     EvalStatus st;
     if (e->left != NULL && (st = eval(e->left, vars, &l, missing)) != EVAL_OK)
@@ -98,6 +101,7 @@ EvalStatus eval(const Node *e, const Trie *vars, double *out, char *missing) {
 
 EvalStatus limit_at(const Node *e, const char *var, double point, double eps,
                     double *out) {
+    /* обычный eval, а на 0/0 общий знаменатель и Лопиталь */
     Trie *vars = trie_new();
     trie_set(vars, var, point);
     EvalStatus st = eval(e, vars, out, NULL);
@@ -105,7 +109,7 @@ EvalStatus limit_at(const Node *e, const char *var, double point, double eps,
         trie_free(vars);
         return st;
     }
-    /* 0/0: e = N/D, дифференцируем N и D, пока D(point) не станет ненулевым */
+    // дифференцируем N и D, пока D(point) не станет ненулевым
     Node *num, *den;
     together(tree_copy(e), &num, &den);
     st = EVAL_NO_LIMIT;
@@ -137,6 +141,7 @@ EvalStatus limit_at(const Node *e, const char *var, double point, double eps,
 }
 
 const char *eval_status_str(EvalStatus s) {
+    /* текст ошибки для печати */
     switch (s) {
     case EVAL_OK:
         return "ok";

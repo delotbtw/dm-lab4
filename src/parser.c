@@ -10,6 +10,7 @@
 typedef enum { T_NUM, T_VAR, T_E, T_PI, T_FUNC, T_OP, T_LPAR, T_RPAR, T_COMMA } TokType;
 
 typedef struct {
+    /* один токен строки */
     TokType type;
     double value;
     char name[NAME_LEN];
@@ -17,6 +18,7 @@ typedef struct {
     Kind func;
 } Token;
 
+// имена функций и узлы, которые для них делаем
 static const struct {
     const char *name;
     Kind kind;
@@ -24,13 +26,15 @@ static const struct {
              {"ctg", N_CTG}, {"ln", N_LN},   {"log", N_LOG}};
 
 static int is_operand_end(const Token *t) {
+    /* после такого токена '-' уже бинарный */
     return t->type == T_NUM || t->type == T_VAR || t->type == T_E ||
            t->type == T_PI || t->type == T_RPAR;
 }
 
-/* ---------- лексер ---------- */
+// лексер
 
 static int tokenize(const char *s, Token *out, char *err) {
+    /* режет строку на токены, возвращает их число или -1 */
     int n = 0;
     size_t i = 0;
     while (s[i] != '\0') {
@@ -83,7 +87,7 @@ static int tokenize(const char *s, Token *out, char *err) {
         } else if (strchr("~#+-*/^`", c) != NULL) {
             t->type = T_OP;
             t->op = c;
-            /* '-' в начале или после '(' , ',' и операции — унарный минус */
+            // '-' в начале, после '(', ',' или операции это унарный минус
             if (c == '-' && (n == 0 || !is_operand_end(&out[n - 1])))
                 t->op = '~';
             i++;
@@ -99,9 +103,10 @@ static int tokenize(const char *s, Token *out, char *err) {
     return n;
 }
 
-/* ---------- перевод в ОПЗ (алгоритм сортировочной станции) ---------- */
+// перевод в ОПЗ, сортировочная станция как в лабе 1
 
 static int priority(char op) {
+    /* ` ниже всех, '^' выше всех */
     switch (op) {
     case '`':
         return 1;
@@ -123,6 +128,7 @@ static int priority(char op) {
 static int is_unary(char op) { return op == '~' || op == '#'; }
 
 static int to_rpn(const Token *in, int n, Token *out, char *err) {
+    /* возвращает длину ОПЗ или -1 */
     Token *stack = xmalloc((n + 1) * sizeof(Token));
     int top = -1, m = 0;
     for (int i = 0; i < n; i++) {
@@ -162,7 +168,7 @@ static int to_rpn(const Token *in, int n, Token *out, char *err) {
             break;
         case T_OP:
             if (!is_unary(t.op)) {
-                /* '^' правоассоциативна, остальные бинарные — левоассоциативны */
+                // '^' правоассоциативна, остальные бинарные левоассоциативны
                 while (top >= 0 && stack[top].type == T_OP &&
                        (priority(stack[top].op) > priority(t.op) ||
                         (priority(stack[top].op) == priority(t.op) && t.op != '^')))
@@ -184,9 +190,10 @@ static int to_rpn(const Token *in, int n, Token *out, char *err) {
     return m;
 }
 
-/* ---------- построение дерева по ОПЗ ---------- */
+// построение дерева по ОПЗ
 
 static Node *apply_op(char op, Node *l, Node *r, char *err) {
+    /* узел бинарной операции, на ` сразу берём производную */
     switch (op) {
     case '+':
         return mk_add(l, r);
@@ -199,7 +206,7 @@ static Node *apply_op(char op, Node *l, Node *r, char *err) {
     case '^':
         return mk_pow(l, r);
     default: {
-        /* дифференцирование: справа должно стоять имя переменной */
+        // справа от ` должно быть имя переменной
         if (r->kind != N_VAR) {
             snprintf(err, ERR_LEN, "справа от ` должна быть переменная");
             tree_free(l);
@@ -215,6 +222,7 @@ static Node *apply_op(char op, Node *l, Node *r, char *err) {
 }
 
 static Node *build_tree(const Token *rpn, int m, char *err) {
+    /* дерево по ОПЗ через стек поддеревьев */
     Node **stack = xmalloc((m + 1) * sizeof(Node *));
     int top = -1;
     for (int i = 0; i < m; i++) {
@@ -269,6 +277,7 @@ fail:
 }
 
 Node *parse_expr(const char *s, char *err) {
+    /* строка -> токены -> ОПЗ -> дерево */
     size_t len = strlen(s);
     Token *tokens = xmalloc((len + 1) * sizeof(Token));
     Token *rpn = xmalloc((len + 1) * sizeof(Token));
