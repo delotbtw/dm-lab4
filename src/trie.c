@@ -2,6 +2,14 @@
 #include <stdio.h>
 #include <stdlib.h>
 
+/* единственное место, которое знает алфавит: при его смене меняются только
+   эта функция и ALPHABET */
+static int letter_index(char c) {
+    if (c < 'a' || c > 'z')
+        return -1;
+    return c - 'a';
+}
+
 Trie *trie_new(void) {
     Trie *t = calloc(1, sizeof(Trie));
     if (t == NULL) {
@@ -15,10 +23,10 @@ int trie_set(Trie *t, const char *name, double value) {
     if (name[0] == '\0')
         return 0;
     for (const char *p = name; *p; p++)
-        if (*p < 'a' || *p > 'z')
+        if (letter_index(*p) < 0)
             return 0;
     for (const char *p = name; *p; p++) {
-        int i = *p - 'a';
+        int i = letter_index(*p);
         if (t->next[i] == NULL)
             t->next[i] = trie_new();
         t = t->next[i];
@@ -30,9 +38,10 @@ int trie_set(Trie *t, const char *name, double value) {
 
 int trie_get(const Trie *t, const char *name, double *value) {
     for (const char *p = name; *p && t != NULL; p++) {
-        if (*p < 'a' || *p > 'z')
+        int i = letter_index(*p);
+        if (i < 0)
             return 0;
-        t = t->next[*p - 'a'];
+        t = t->next[i];
     }
     if (t == NULL || !t->has_value)
         return 0;
