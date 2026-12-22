@@ -94,12 +94,6 @@ int depends_on(const Node *e, const char *var) {
     return depends_on(e->left, var) || depends_on(e->right, var);
 }
 
-int tree_size(const Node *e) {
-    if (e == NULL)
-        return 0;
-    return 1 + tree_size(e->left) + tree_size(e->right);
-}
-
 static int prec(const Node *e) {
     /* приоритет узла, нужен для скобок при печати */
     switch (e->kind) {

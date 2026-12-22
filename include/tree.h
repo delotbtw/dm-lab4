@@ -47,7 +47,6 @@ int is_num(const Node *e, double value);
 int tree_cmp(const Node *a, const Node *b);
 int tree_equal(const Node *a, const Node *b);
 int depends_on(const Node *e, const char *var);
-int tree_size(const Node *e);
 
 void tree_print(FILE *f, const Node *e);
 
