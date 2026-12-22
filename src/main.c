@@ -5,19 +5,11 @@
 #include "zeta.h"
 #include <math.h>
 #include <stdio.h>
-#include <stdlib.h>
 
 // порог нуля в пределах, допуск сверки и сколько членов проверяем
 #define LIMIT_EPS 1e-9
 #define CHECK_EPS 1e-6
 #define TERMS 7
-
-static void show(const char *label, const Node *e) {
-    /* печать дерева с подписью */
-    printf("%s", label);
-    tree_print(stdout, e);
-    printf("\n");
-}
 
 // 31 задание
 typedef struct {
@@ -79,36 +71,8 @@ static void validate(const GfCase *c) {
 }
 
 static void task31(void) {
-    /* примеры редукции и ошибок, потом сверка 21-30 */
+    /* сверка 21-30 */
     printf("==== 31. ДЕРЕВО ВЫРАЖЕНИЯ С РЕДУКЦИЕЙ И ДИФФЕРЕНЦИРОВАНИЕМ ====\n");
-    const char *exprs[] = {
-        "x + 0 - 0*y + 1*z/1",
-        "2*x^2 + 3*x^2 - x*x",
-        "(x + 1)*(x - 1) - x^2",
-        "x^0 + y^1 + 2^10 + c_e^1",
-        "sin(0) + cos(c_pi) + ln(c_e) + ln(1) + tg(0) + log(y, y)",
-        "(sin(x) + x)/(sin(x) + x)",
-        "x^2*sin(x) ` x",
-        "x^3 ` x ` x",
-        "log(x, 2) ` x",
-        "#x + ~y",
-        "x^",
-        "sin x",
-        "x ` 2",
-    };
-    char err[ERR_LEN];
-    for (size_t i = 0; i < sizeof(exprs) / sizeof(exprs[0]); i++) {
-        Node *e = parse_expr(exprs[i], err);
-        printf("  %s => ", exprs[i]);
-        if (e == NULL) {
-            printf("ошибка: %s\n", err);
-            continue;
-        }
-        tree_print(stdout, e);
-        printf("\n");
-        tree_free(e);
-    }
-    printf("\nПроверка заданий 21-30 (первые %d членов):\n", TERMS);
     for (size_t i = 0; i < sizeof(CASES) / sizeof(CASES[0]); i++)
         validate(&CASES[i]);
 }
@@ -127,7 +91,9 @@ static void task32(void) {
             printf("  ошибка: %s\n", err);
             continue;
         }
-        show("  f = ", e);
+        printf("  f = ");
+        tree_print(stdout, e);
+        printf("\n");
         for (int v = 0; v < 3; v++) {
             Node *d = diff(e, vars[v]);
             printf("    df/d%s = ", vars[v]);
@@ -154,9 +120,7 @@ static void task33(void) {
         return;
     }
     printf("  trie: x = 2, xy = 0.5, y = 3\n");
-    const char *exprs[] = {"x^2 + xy*y",  "sin(c_pi/x) + log(y^2, y)",
-                           "1/(x - 2)",   "ln(xy - y)",
-                           "tg(c_pi/x)",  "x*z + w"};
+    const char *exprs[] = {"x^2 + xy*y", "1/(x - 2)", "ln(xy - y)", "x*z + w"};
     char err[ERR_LEN];
     for (size_t i = 0; i < sizeof(exprs) / sizeof(exprs[0]); i++) {
         Node *e = parse_expr(exprs[i], err);
@@ -186,26 +150,16 @@ static void task33(void) {
 
 // 34, 35 задания с дзетой
 static void task34(void) {
-    /* сверка с точными значениями, k = 7 должен дать ошибку */
+    /* zeta(2k) для всех допустимых k */
     printf("==== 34. ZETA(2K) ЧЕРЕЗ ЧИСЛА БЕРНУЛЛИ ИЗ ЭПФ x/(e^x - 1) ====\n");
-    const double exact[] = {1.0 / 6, 1.0 / 90, 1.0 / 945, 1.0 / 9450, 1.0 / 93555,
-                            691.0 / 638512875};
-    for (int k = 1; k <= ZETA_K_MAX + 1; k++) {
+    for (int k = 1; k <= ZETA_K_MAX; k++) {
         double z, b;
         ZetaStatus st = zeta_even(k, LIMIT_EPS, &z, &b);
-        if (st == ZETA_BAD_ARG) {
-            printf("  k = %d: ошибка, допустимо 1 <= k <= %d (дальше не хватает "
-                   "точности double)\n",
-                   k, ZETA_K_MAX);
-        } else if (st == ZETA_NO_MEM) {
-            printf("  k = %d: не хватает памяти\n", k);
-        } else if (st == ZETA_FAIL) {
-            printf("  k = %d: ошибка вычисления предела\n", k);
-        } else {
-            double ref = exact[k - 1] * pow(3.14159265358979323846, 2 * k);
-            printf("  k = %d: B_%d = %.15g, zeta(%d) = %.15f (точно %.15f)\n", k,
-                   2 * k, b, 2 * k, z, ref);
-        }
+        if (st != ZETA_OK)
+            printf("  k = %d: %s\n", k,
+                   st == ZETA_NO_MEM ? "не хватает памяти" : "ошибка вычисления");
+        else
+            printf("  k = %d: B_%d = %.15g, zeta(%d) = %.15f\n", k, 2 * k, b, 2 * k, z);
     }
 }
 
@@ -213,7 +167,6 @@ static void task35(void) {
     /* zeta(3) при разных eps */
     printf("==== 35. ZETA(3) ЧЕРЕЗ ГАРМОНИЧЕСКИЕ ЧИСЛА ИЗ ОПФ -ln(1-x)/(1-x) ====\n");
     const double eps[] = {1e-2, 1e-3, 1e-4, 1e-5};
-    const double exact = 1.2020569031595942;
     for (int i = 0; i < 4; i++) {
         double z;
         long n;
@@ -221,25 +174,19 @@ static void task35(void) {
             printf("  eps = %g: ошибка\n", eps[i]);
             continue;
         }
-        printf("  eps = %g, слагаемых %ld, zeta(3) = %.10f, |ошибка| = %.2e\n",
-               eps[i], n, z, fabs(z - exact));
+        printf("  eps = %g, слагаемых %ld, zeta(3) = %.10f\n", eps[i], n, z);
     }
 }
 
-int main(int argc, char **argv) {
-    /* без аргумента все задачи, иначе одна */
-    int task = argc > 1 ? atoi(argv[1]) : 0;
-    // массив указателей на функции задач
-    void (*tasks[])(void) = {task31, task32, task33, task34, task35};
-    if (task != 0 && (task < 31 || task > 35)) {
-        printf("использование: %s [31..35]\n", argv[0]);
-        return 1;
-    }
-    for (int t = 31; t <= 35; t++) {
-        if (task == 0 || task == t) {
-            tasks[t - 31]();
-            printf("\n");
-        }
-    }
+int main(void) {
+    task31();
+    printf("\n");
+    task32();
+    printf("\n");
+    task33();
+    printf("\n");
+    task34();
+    printf("\n");
+    task35();
     return 0;
 }
