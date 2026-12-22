@@ -77,7 +77,7 @@ static void validate(const GfCase *c) {
 
 static void task31(void) {
     /* примеры редукции и ошибок, потом сверка 21-30 */
-    printf("=== 31. Дерево выражения с редукцией и дифференцированием ===\n");
+    printf("==== 31. ДЕРЕВО ВЫРАЖЕНИЯ С РЕДУКЦИЕЙ И ДИФФЕРЕНЦИРОВАНИЕМ ====\n");
     const char *exprs[] = {
         "x + 0 - 0*y + 1*z/1",
         "2*x^2 + 3*x^2 - x*x",
@@ -114,7 +114,7 @@ static void task31(void) {
 
 static void task32(void) {
     /* производные по x, y и z */
-    printf("=== 32. Частная производная по заданной переменной ===\n");
+    printf("==== 32. ЧАСТНАЯ ПРОИЗВОДНАЯ ПО ЗАДАННОЙ ПЕРЕМЕННОЙ ====\n");
     const char *exprs[] = {"x*y^2 + sin(x*y)", "x^y", "ln(x^2 + y^2)",
                            "tg(x)/ctg(y)"};
     const char *vars[] = {"x", "y", "z"};
@@ -137,7 +137,7 @@ static void task32(void) {
 
 static void task33(void) {
     /* вычисление и разная реакция на ошибки */
-    printf("=== 33. Значение выражения, переменные в trie ===\n");
+    printf("==== 33. ЗНАЧЕНИЕ ВЫРАЖЕНИЯ, ПЕРЕМЕННЫЕ В TRIE ====\n");
     Trie *vars = trie_new();
     trie_set(vars, "x", 2);
     trie_set(vars, "xy", 0.5);
@@ -172,7 +172,7 @@ static void task33(void) {
 
 static void task34(void) {
     /* сверка с точными значениями, k = 7 должен дать ошибку */
-    printf("=== 34. zeta(2k) через числа Бернулли из ЭПФ x/(e^x - 1) ===\n");
+    printf("==== 34. ZETA(2K) ЧЕРЕЗ ЧИСЛА БЕРНУЛЛИ ИЗ ЭПФ x/(e^x - 1) ====\n");
     const double exact[] = {1.0 / 6, 1.0 / 90, 1.0 / 945, 1.0 / 9450, 1.0 / 93555,
                             691.0 / 638512875};
     for (int k = 1; k <= ZETA_K_MAX + 1; k++) {
@@ -194,7 +194,7 @@ static void task34(void) {
 
 static void task35(void) {
     /* zeta(3) при разных eps */
-    printf("=== 35. zeta(3) = 1/2 * sum H_n/n^2, H_n из ОПФ -ln(1-x)/(1-x) ===\n");
+    printf("==== 35. ZETA(3) ЧЕРЕЗ ГАРМОНИЧЕСКИЕ ЧИСЛА ИЗ ОПФ -ln(1-x)/(1-x) ====\n");
     const double eps[] = {1e-2, 1e-3, 1e-4, 1e-5};
     const double exact = 1.2020569031595942;
     for (int i = 0; i < 4; i++) {
