@@ -1,5 +1,4 @@
 #include "trie.h"
-#include <stdio.h>
 #include <stdlib.h>
 
 static int letter_index(char c) {
@@ -9,18 +8,11 @@ static int letter_index(char c) {
     return c - 'a';
 }
 
-Trie *trie_new(void) {
-    Trie *t = calloc(1, sizeof(Trie));
-    if (t == NULL) {
-        fprintf(stderr, "out of memory\n");
-        exit(1);
-    }
-    return t;
-}
+Trie *trie_new(void) { return calloc(1, sizeof(Trie)); }
 
 int trie_set(Trie *t, const char *name, double value) {
     /* сначала проверяем имя целиком, потом прокладываем путь */
-    if (name[0] == '\0')
+    if (t == NULL || name[0] == '\0')
         return 0;
     for (const char *p = name; *p; p++)
         if (letter_index(*p) < 0)
@@ -29,6 +21,8 @@ int trie_set(Trie *t, const char *name, double value) {
         int i = letter_index(*p);
         if (t->next[i] == NULL)
             t->next[i] = trie_new();
+        if (t->next[i] == NULL)
+            return 0;
         t = t->next[i];
     }
     t->has_value = 1;

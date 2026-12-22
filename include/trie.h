@@ -12,7 +12,7 @@ typedef struct Trie {
 } Trie;
 
 Trie *trie_new(void);
-// 0, если имя неправильное
+// 0, если имя неправильное или нет памяти
 int trie_set(Trie *t, const char *name, double value);
 int trie_get(const Trie *t, const char *name, double *value);
 void trie_free(Trie *t);

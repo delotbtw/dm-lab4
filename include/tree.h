@@ -36,7 +36,7 @@ typedef struct Node {
     struct Node *right;
 } Node;
 
-void *xmalloc(size_t size);
+// конструкторы узлов возвращают NULL, если нет памяти
 Node *node_new(Kind kind, Node *left, Node *right);
 Node *node_num(double value);
 Node *node_var(const char *name);

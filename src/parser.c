@@ -31,7 +31,7 @@ static int is_operand_end(const Token *t) {
            t->type == T_PI || t->type == T_RPAR;
 }
 
-// лексер
+// токенайзер
 
 static int tokenize(const char *s, Token *out, char *err) {
     /* режет строку на токены, возвращает их число или -1 */
@@ -129,7 +129,11 @@ static int is_unary(char op) { return op == '~' || op == '#'; }
 
 static int to_rpn(const Token *in, int n, Token *out, char *err) {
     /* возвращает длину ОПЗ или -1 */
-    Token *stack = xmalloc((n + 1) * sizeof(Token));
+    Token *stack = malloc((n + 1) * sizeof(Token));
+    if (stack == NULL) {
+        snprintf(err, ERR_LEN, "не хватает памяти");
+        return -1;
+    }
     int top = -1, m = 0;
     for (int i = 0; i < n; i++) {
         Token t = in[i];
@@ -223,8 +227,13 @@ static Node *apply_op(char op, Node *l, Node *r, char *err) {
 
 static Node *build_tree(const Token *rpn, int m, char *err) {
     /* дерево по ОПЗ через стек поддеревьев */
-    Node **stack = xmalloc((m + 1) * sizeof(Node *));
+    Node **stack = malloc((m + 1) * sizeof(Node *));
+    if (stack == NULL) {
+        snprintf(err, ERR_LEN, "не хватает памяти");
+        return NULL;
+    }
     int top = -1;
+    err[0] = '\0';
     for (int i = 0; i < m; i++) {
         Token t = rpn[i];
         int need = 0;
@@ -257,8 +266,12 @@ static Node *build_tree(const Token *rpn, int m, char *err) {
             Node *r = stack[top--];
             Node *l = stack[top--];
             res = apply_op(t.op, l, r, err);
-            if (res == NULL)
-                goto fail;
+        }
+        if (res == NULL) {
+            // apply_op мог уже записать свою причину
+            if (err[0] == '\0')
+                snprintf(err, ERR_LEN, "не хватает памяти");
+            goto fail;
         }
         stack[++top] = res;
     }
@@ -279,9 +292,15 @@ fail:
 Node *parse_expr(const char *s, char *err) {
     /* строка -> токены -> ОПЗ -> дерево */
     size_t len = strlen(s);
-    Token *tokens = xmalloc((len + 1) * sizeof(Token));
-    Token *rpn = xmalloc((len + 1) * sizeof(Token));
+    Token *tokens = malloc((len + 1) * sizeof(Token));
+    Token *rpn = malloc((len + 1) * sizeof(Token));
     Node *root = NULL;
+    if (tokens == NULL || rpn == NULL) {
+        snprintf(err, ERR_LEN, "не хватает памяти");
+        free(tokens);
+        free(rpn);
+        return NULL;
+    }
     int n = tokenize(s, tokens, err);
     if (n >= 0) {
         int m = to_rpn(tokens, n, rpn, err);

@@ -19,8 +19,7 @@ static void show(const char *label, const Node *e) {
     printf("\n");
 }
 
-// 31: построение дерева, редукция, проверка 21-30
-
+// 31 задание
 typedef struct {
     /* задача из 21-30 и ручной ответ к ней */
     int task;
@@ -47,6 +46,10 @@ static void validate(const GfCase *c) {
     /* a_n это n-я производная в нуле, для ОПФ ещё делим на n! */
     char err[ERR_LEN];
     Node *g = parse_expr(c->g, err);
+    if (g == NULL) {
+        printf("%d. ошибка: %s\n", c->task, err);
+        return;
+    }
     printf("%d. %s G(x) = ", c->task, c->egf ? "ЭПФ" : "ОПФ");
     tree_print(stdout, g);
     printf("\n   ");
@@ -96,7 +99,7 @@ static void task31(void) {
     char err[ERR_LEN];
     for (size_t i = 0; i < sizeof(exprs) / sizeof(exprs[0]); i++) {
         Node *e = parse_expr(exprs[i], err);
-        printf("  %-55s => ", exprs[i]);
+        printf("  %s => ", exprs[i]);
         if (e == NULL) {
             printf("ошибка: %s\n", err);
             continue;
@@ -110,8 +113,7 @@ static void task31(void) {
         validate(&CASES[i]);
 }
 
-// 32: частная производная
-
+// 32 задание
 static void task32(void) {
     /* производные по x, y и z */
     printf("==== 32. ЧАСТНАЯ ПРОИЗВОДНАЯ ПО ЗАДАННОЙ ПЕРЕМЕННОЙ ====\n");
@@ -121,11 +123,18 @@ static void task32(void) {
     char err[ERR_LEN];
     for (size_t i = 0; i < sizeof(exprs) / sizeof(exprs[0]); i++) {
         Node *e = parse_expr(exprs[i], err);
+        if (e == NULL) {
+            printf("  ошибка: %s\n", err);
+            continue;
+        }
         show("  f = ", e);
         for (int v = 0; v < 3; v++) {
             Node *d = diff(e, vars[v]);
             printf("    df/d%s = ", vars[v]);
-            tree_print(stdout, d);
+            if (d == NULL)
+                printf("не хватает памяти");
+            else
+                tree_print(stdout, d);
             printf("\n");
             tree_free(d);
         }
@@ -133,15 +142,17 @@ static void task32(void) {
     }
 }
 
-// 33: вычисление по дереву со значениями из trie
-
+// 33
 static void task33(void) {
     /* вычисление и разная реакция на ошибки */
     printf("==== 33. ЗНАЧЕНИЕ ВЫРАЖЕНИЯ, ПЕРЕМЕННЫЕ В TRIE ====\n");
     Trie *vars = trie_new();
-    trie_set(vars, "x", 2);
-    trie_set(vars, "xy", 0.5);
-    trie_set(vars, "y", 3);
+    if (!trie_set(vars, "x", 2) || !trie_set(vars, "xy", 0.5) ||
+        !trie_set(vars, "y", 3)) {
+        printf("  не хватает памяти\n");
+        trie_free(vars);
+        return;
+    }
     printf("  trie: x = 2, xy = 0.5, y = 3\n");
     const char *exprs[] = {"x^2 + xy*y",  "sin(c_pi/x) + log(y^2, y)",
                            "1/(x - 2)",   "ln(xy - y)",
@@ -149,14 +160,19 @@ static void task33(void) {
     char err[ERR_LEN];
     for (size_t i = 0; i < sizeof(exprs) / sizeof(exprs[0]); i++) {
         Node *e = parse_expr(exprs[i], err);
-        printf("  %-28s = ", exprs[i]);
+        printf("  %s = ", exprs[i]);
+        if (e == NULL) {
+            printf("ошибка: %s\n", err);
+            continue;
+        }
         double v;
         char missing[NAME_LEN];
         EvalStatus st = eval(e, vars, &v, missing);
         // вызывающий код сам решает, что делать с ошибкой
         while (st == EVAL_NO_VAR) {
             printf("[нет %s, подставляем 1] ", missing);
-            trie_set(vars, missing, 1);
+            if (!trie_set(vars, missing, 1))
+                break;
             st = eval(e, vars, &v, missing);
         }
         if (st == EVAL_OK)
@@ -168,8 +184,7 @@ static void task33(void) {
     trie_free(vars);
 }
 
-// 34, 35: дзета-функция
-
+// 34, 35 задания с дзетой
 static void task34(void) {
     /* сверка с точными значениями, k = 7 должен дать ошибку */
     printf("==== 34. ZETA(2K) ЧЕРЕЗ ЧИСЛА БЕРНУЛЛИ ИЗ ЭПФ x/(e^x - 1) ====\n");
@@ -182,11 +197,13 @@ static void task34(void) {
             printf("  k = %d: ошибка, допустимо 1 <= k <= %d (дальше не хватает "
                    "точности double)\n",
                    k, ZETA_K_MAX);
+        } else if (st == ZETA_NO_MEM) {
+            printf("  k = %d: не хватает памяти\n", k);
         } else if (st == ZETA_FAIL) {
             printf("  k = %d: ошибка вычисления предела\n", k);
         } else {
             double ref = exact[k - 1] * pow(3.14159265358979323846, 2 * k);
-            printf("  k = %d: B_%-2d = %-20.15g zeta(%-2d) = %.15f  (точно %.15f)\n", k,
+            printf("  k = %d: B_%d = %.15g, zeta(%d) = %.15f (точно %.15f)\n", k,
                    2 * k, b, 2 * k, z, ref);
         }
     }
@@ -204,7 +221,7 @@ static void task35(void) {
             printf("  eps = %g: ошибка\n", eps[i]);
             continue;
         }
-        printf("  eps = %-6g слагаемых %-7ld zeta(3) = %.10f  |ошибка| = %.2e\n",
+        printf("  eps = %g, слагаемых %ld, zeta(3) = %.10f, |ошибка| = %.2e\n",
                eps[i], n, z, fabs(z - exact));
     }
 }

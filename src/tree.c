@@ -2,22 +2,24 @@
 #include <stdlib.h>
 #include <string.h>
 
-void *xmalloc(size_t size) {
-    /* malloc с проверкой, без памяти дальше делать нечего */
-    void *p = malloc(size);
-    if (p == NULL) {
-        fprintf(stderr, "out of memory\n");
-        exit(1);
-    }
-    return p;
+static int arity(Kind kind) {
+    /* сколько детей обязано быть у узла */
+    if (kind <= N_PI)
+        return 0;
+    if ((kind >= N_ADD && kind <= N_POW) || kind == N_LOG)
+        return 2;
+    return 1;
 }
 
 Node *node_new(Kind kind, Node *left, Node *right) {
-    /* новый узел, calloc сразу всё обнуляет */
-    Node *e = calloc(1, sizeof(Node));
+    /* новый узел; NULL, если нет памяти или на ребёнка её не хватило */
+    Node *e = NULL;
+    if ((arity(kind) < 1 || left != NULL) && (arity(kind) < 2 || right != NULL))
+        e = calloc(1, sizeof(Node));
     if (e == NULL) {
-        fprintf(stderr, "out of memory\n");
-        exit(1);
+        tree_free(left);
+        tree_free(right);
+        return NULL;
     }
     e->kind = kind;
     e->left = left;
@@ -27,13 +29,15 @@ Node *node_new(Kind kind, Node *left, Node *right) {
 
 Node *node_num(double value) {
     Node *e = node_new(N_NUM, NULL, NULL);
-    e->value = value;
+    if (e != NULL)
+        e->value = value;
     return e;
 }
 
 Node *node_var(const char *name) {
     Node *e = node_new(N_VAR, NULL, NULL);
-    strncpy(e->name, name, NAME_LEN - 1);
+    if (e != NULL)
+        strncpy(e->name, name, NAME_LEN - 1);
     return e;
 }
 
@@ -41,8 +45,10 @@ Node *tree_copy(const Node *e) {
     if (e == NULL)
         return NULL;
     Node *c = node_new(e->kind, tree_copy(e->left), tree_copy(e->right));
-    c->value = e->value;
-    memcpy(c->name, e->name, NAME_LEN);
+    if (c != NULL) {
+        c->value = e->value;
+        memcpy(c->name, e->name, NAME_LEN);
+    }
     return c;
 }
 

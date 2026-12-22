@@ -16,15 +16,22 @@ typedef struct {
     /* динамический массив слагаемых */
     Term *a;
     int n, cap;
+    // не хватило памяти, сумму собирать нельзя
+    int failed;
 } Terms;
 
 static void terms_push(Terms *t, double coef, Node *term) {
     /* push back с удвоением, как вектор */
     if (t->n == t->cap) {
-        t->cap = t->cap ? t->cap * 2 : 8;
-        t->a = realloc(t->a, t->cap * sizeof(Term));
-        if (t->a == NULL)
-            exit(1);
+        int cap = t->cap ? t->cap * 2 : 8;
+        Term *a = realloc(t->a, cap * sizeof(Term));
+        if (a == NULL) {
+            tree_free(term);
+            t->failed = 1;
+            return;
+        }
+        t->a = a;
+        t->cap = cap;
     }
     t->a[t->n].coef = coef;
     t->a[t->n].term = term;
@@ -68,6 +75,10 @@ static Node *with_coef(double coef, Node *core);
 
 static void sum_collect(Terms *t, Node *e, double sign) {
     /* раскладывает сумму на слагаемые и раскрывает скобки */
+    if (e == NULL) {
+        t->failed = 1;
+        return;
+    }
     Node *l = e->left, *r = e->right;
     switch (e->kind) {
     case N_ADD:
@@ -99,6 +110,8 @@ static void sum_collect(Terms *t, Node *e, double sign) {
                                      with_coef(parts.a[i].coef, parts.a[i].term));
                 sum_collect(t, piece, sign * c);
             }
+            if (other == NULL || parts.failed)
+                t->failed = 1;
             free(parts.a);
             tree_free(other);
         } else {
@@ -156,8 +169,14 @@ static Node *build_sum(Terms *t) {
             acc = node_new(N_ADD, acc, with_coef(c, t->a[i].term));
         else
             acc = node_new(N_SUB, acc, with_coef(-c, t->a[i].term));
+        if (acc == NULL)
+            t->failed = 1;
     }
     free(t->a);
+    if (t->failed) {
+        tree_free(acc);
+        return NULL;
+    }
     return acc ? acc : node_num(0);
 }
 
@@ -195,15 +214,25 @@ typedef struct {
     Factor *a;
     int n, cap;
     double coef;
+    // не хватило памяти, произведение собирать нельзя
+    int failed;
 } Factors;
 
 static void factors_push(Factors *f, Node *base, Node *exp) {
     /* тот же push back */
     if (f->n == f->cap) {
-        f->cap = f->cap ? f->cap * 2 : 8;
-        f->a = realloc(f->a, f->cap * sizeof(Factor));
-        if (f->a == NULL)
-            exit(1);
+        int cap = f->cap ? f->cap * 2 : 8;
+        Factor *a = realloc(f->a, cap * sizeof(Factor));
+        if (a != NULL) {
+            f->a = a;
+            f->cap = cap;
+        }
+    }
+    if (base == NULL || exp == NULL || f->n == f->cap) {
+        tree_free(base);
+        tree_free(exp);
+        f->failed = 1;
+        return;
     }
     f->a[f->n].base = base;
     f->a[f->n].exp = exp;
@@ -217,6 +246,12 @@ static int is_int(const Node *e) {
 
 static void prod_collect(Factors *f, Node *e, Node *exp) {
     /* раскладывает e**exp на множители */
+    if (e == NULL || exp == NULL) {
+        tree_free(e);
+        tree_free(exp);
+        f->failed = 1;
+        return;
+    }
     Node *l = e->left, *r = e->right;
     switch (e->kind) {
     // 2**3 сразу в коэффициент
@@ -298,19 +333,30 @@ static Node *chain_mul(Node *acc, Node *x) {
 static Node *rebuild_product(Factors *f) {
     /* отрицательные степени уходят в знаменатель */
     Node *num = NULL, *den = NULL;
+    int failed = 0;
     for (int i = 0; i < f->n; i++) {
         Node *exp = f->a[i].exp;
+        Node **side = &num;
         if (exp->kind == N_NUM && exp->value < 0) {
             exp->value = -exp->value;
-            den = chain_mul(den, power_node(f->a[i].base, exp));
-        } else {
-            num = chain_mul(num, power_node(f->a[i].base, exp));
+            side = &den;
         }
+        *side = chain_mul(*side, power_node(f->a[i].base, exp));
+        if (*side == NULL)
+            failed = 1;
     }
     double coef = f->coef;
     free(f->a);
-    if (den != NULL)
+    if (!failed && den != NULL) {
         num = node_new(N_DIV, num ? num : node_num(1), den);
+        den = NULL;
+        failed = num == NULL;
+    }
+    if (failed) {
+        tree_free(num);
+        tree_free(den);
+        return NULL;
+    }
     return with_coef(coef, num);
 }
 
@@ -324,6 +370,10 @@ static void factors_free(Factors *f) {
 
 static Node *build_product(Factors *f) {
     /* склеивает одинаковые основания и выкидывает лишнее */
+    if (f->failed) {
+        factors_free(f);
+        return NULL;
+    }
     if (f->coef == 0) {
         factors_free(f);
         return node_num(0);
@@ -334,12 +384,18 @@ static Node *build_product(Factors *f) {
     for (int i = 0; i < f->n; i++) {
         if (m > 0 && tree_equal(f->a[m - 1].base, f->a[i].base)) {
             f->a[m - 1].exp = mk_add(f->a[m - 1].exp, f->a[i].exp);
+            if (f->a[m - 1].exp == NULL)
+                f->failed = 1;
             tree_free(f->a[i].base);
         } else {
             f->a[m++] = f->a[i];
         }
     }
     f->n = m;
+    if (f->failed) {
+        factors_free(f);
+        return NULL;
+    }
     // a**0, 1**p и числа в степени чисел
     m = 0;
     for (int i = 0; i < f->n; i++) {
@@ -385,6 +441,10 @@ static Node *distribute(Node *prod, Terms *parts) {
     Factors f = {0};
     f.coef = 1;
     prod_collect(&f, prod, node_num(1));
+    if (f.failed) {
+        factors_free(&f);
+        return NULL;
+    }
     for (int i = 0; i < f.n; i++) {
         if (is_sum_node(f.a[i].base) && is_num(f.a[i].exp, 1)) {
             sum_collect(parts, f.a[i].base, 1);
@@ -424,6 +484,11 @@ Node *mk_inv(Node *a) {
 
 Node *mk_pow(Node *a, Node *b) {
     /* сначала простые случаи, остальное как произведение */
+    if (a == NULL || b == NULL) {
+        tree_free(a);
+        tree_free(b);
+        return NULL;
+    }
     // a**0 = 1 и 1**b = 1
     if (is_num(b, 0) || is_num(a, 1)) {
         tree_free(a);
@@ -452,6 +517,8 @@ Node *mk_pow(Node *a, Node *b) {
 
 Node *mk_func(Kind kind, Node *a) {
     /* табличные значения и ln(e**f) = f */
+    if (a == NULL)
+        return NULL;
     // NAN значит табличного значения нет
     double v = NAN;
     int zero = is_num(a, 0), pi = a->kind == N_PI;
@@ -482,6 +549,11 @@ Node *mk_func(Kind kind, Node *a) {
 
 Node *mk_log(Node *a, Node *base) {
     /* log(1, b) = 0, log(a, a) = 1, log(a, e) = ln(a) */
+    if (a == NULL || base == NULL) {
+        tree_free(a);
+        tree_free(base);
+        return NULL;
+    }
     if (is_num(a, 1) || tree_equal(a, base)) {
         double v = is_num(a, 1) ? 0 : 1;
         tree_free(a);
@@ -544,8 +616,16 @@ static void scan_den(Factors *d, const Node *e) {
 
 void together(Node *e, Node **num, Node **den) {
     /* приводит e к виду num / den */
+    *num = *den = NULL;
+    if (e == NULL)
+        return;
     Factors d = {0};
     scan_den(&d, e);
+    if (d.failed) {
+        factors_free(&d);
+        tree_free(e);
+        return;
+    }
     Node *D = node_num(1);
     for (int i = 0; i < d.n; i++)
         D = mk_mul(D, mk_pow(d.a[i].base, d.a[i].exp));
@@ -556,6 +636,10 @@ void together(Node *e, Node **num, Node **den) {
     Node *acc = node_num(0);
     for (int i = 0; i < t.n; i++)
         acc = mk_add(acc, mk_mul(with_coef(t.a[i].coef, t.a[i].term), tree_copy(D)));
+    if (t.failed) {
+        tree_free(acc);
+        acc = NULL;
+    }
     free(t.a);
     *num = acc;
     *den = D;

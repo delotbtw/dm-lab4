@@ -23,7 +23,7 @@ ZetaStatus zeta_even(int k, double eps, double *zeta, double *bernoulli) {
     EvalStatus st = limit_at(g, "x", 0, eps, &b);
     tree_free(g);
     if (st != EVAL_OK)
-        return ZETA_FAIL;
+        return st == EVAL_NO_MEM ? ZETA_NO_MEM : ZETA_FAIL;
 
     double fact = 1;
     for (int i = 2; i <= 2 * k; i++)
@@ -42,7 +42,11 @@ ZetaStatus zeta3(double eps, double *zeta, long *terms) {
     // делим на n каждый шаг, чтобы n! не переполнил double
     Node *t = parse_expr("~ln(1-x)/(1-x)", err);
     Trie *vars = trie_new();
-    trie_set(vars, "x", 0);
+    if (t == NULL || !trie_set(vars, "x", 0)) {
+        tree_free(t);
+        trie_free(vars);
+        return ZETA_NO_MEM;
+    }
     double sum = 0;
     long n = 0;
     ZetaStatus res = ZETA_OK;
@@ -51,6 +55,10 @@ ZetaStatus zeta3(double eps, double *zeta, long *terms) {
         Node *d = diff(t, "x");
         tree_free(t);
         t = mk_div(d, node_num(n));
+        if (t == NULL) {
+            res = ZETA_NO_MEM;
+            break;
+        }
         double h;
         if (eval(t, vars, &h, NULL) != EVAL_OK) {
             res = ZETA_FAIL;

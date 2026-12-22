@@ -6,9 +6,7 @@
 
 #define E_VALUE 2.71828182845904523536
 #define PI_VALUE 3.14159265358979323846
-// порог нуля для tg и ctg
 #define ZERO_EPS 1e-12
-// чтобы Лопиталь точно закончился
 #define MAX_LHOPITAL 200
 
 EvalStatus eval(const Node *e, const Trie *vars, double *out, char *missing) {
@@ -103,7 +101,10 @@ EvalStatus limit_at(const Node *e, const char *var, double point, double eps,
                     double *out) {
     /* обычный eval, а на 0/0 общий знаменатель и Лопиталь */
     Trie *vars = trie_new();
-    trie_set(vars, var, point);
+    if (e == NULL || !trie_set(vars, var, point)) {
+        trie_free(vars);
+        return EVAL_NO_MEM;
+    }
     EvalStatus st = eval(e, vars, out, NULL);
     if (st != EVAL_DIV_ZERO) {
         trie_free(vars);
@@ -114,6 +115,10 @@ EvalStatus limit_at(const Node *e, const char *var, double point, double eps,
     together(tree_copy(e), &num, &den);
     st = EVAL_NO_LIMIT;
     for (int i = 0; i < MAX_LHOPITAL; i++) {
+        if (num == NULL || den == NULL) {
+            st = EVAL_NO_MEM;
+            break;
+        }
         double n0, d0;
         EvalStatus sn = eval(num, vars, &n0, NULL);
         EvalStatus sd = eval(den, vars, &d0, NULL);
@@ -134,6 +139,7 @@ EvalStatus limit_at(const Node *e, const char *var, double point, double eps,
         num = dn;
         den = dd;
     }
+    // чистим за собой память :))
     tree_free(num);
     tree_free(den);
     trie_free(vars);
@@ -151,6 +157,8 @@ const char *eval_status_str(EvalStatus s) {
         return "деление на ноль";
     case EVAL_DOMAIN:
         return "вне области определения";
+    case EVAL_NO_MEM:
+        return "не хватает памяти";
     default:
         return "предел не найден";
     }

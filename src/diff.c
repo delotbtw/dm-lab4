@@ -2,11 +2,12 @@
 #include "simplify.h"
 #include <stdlib.h>
 
-// коротко для копии
 #define C(e) tree_copy(e)
 
 Node *diff(const Node *e, const char *v) {
     /* производная по таблице, всё строится через mk_* */
+    if (e == NULL)
+        return NULL;
     if (!depends_on(e, v))
         return node_num(0);
     const Node *a = e->left, *b = e->right;

@@ -13,7 +13,8 @@ typedef enum {
     // ln(-1), tg(pi/2) и прочее
     EVAL_DOMAIN,
     // предела нет или не нашли
-    EVAL_NO_LIMIT
+    EVAL_NO_LIMIT,
+    EVAL_NO_MEM
 } EvalStatus;
 
 // значение e при переменных из vars; при EVAL_NO_VAR имя кладётся в missing
