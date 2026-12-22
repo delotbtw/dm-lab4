@@ -67,8 +67,7 @@ static Node *distribute(Node *prod, Terms *parts);
 static Node *with_coef(double coef, Node *core);
 
 static void sum_collect(Terms *t, Node *e, double sign) {
-    /* раскладывает сумму на слагаемые. Скобки раскрываем только тут,
-       иначе сумма пропадёт раньше, чем сократится со знаменателем */
+    /* раскладывает сумму на слагаемые и раскрывает скобки */
     Node *l = e->left, *r = e->right;
     switch (e->kind) {
     case N_ADD:
@@ -217,8 +216,7 @@ static int is_int(const Node *e) {
 }
 
 static void prod_collect(Factors *f, Node *e, Node *exp) {
-    /* раскладывает e**exp на множители. Внутрь степень заходит только
-       при целом показателе: (x*y)**2 = x**2 * y**2, а (x*y)**0.5 не трогаем */
+    /* раскладывает e**exp на множители */
     Node *l = e->left, *r = e->right;
     switch (e->kind) {
     // 2**3 сразу в коэффициент
@@ -298,8 +296,7 @@ static Node *chain_mul(Node *acc, Node *x) {
 }
 
 static Node *rebuild_product(Factors *f) {
-    /* сборка coef * (числитель / знаменатель), отрицательные степени
-       уходят в знаменатель */
+    /* отрицательные степени уходят в знаменатель */
     Node *num = NULL, *den = NULL;
     for (int i = 0; i < f->n; i++) {
         Node *exp = f->a[i].exp;
@@ -553,8 +550,7 @@ void together(Node *e, Node **num, Node **den) {
     for (int i = 0; i < d.n; i++)
         D = mk_mul(D, mk_pow(d.a[i].base, d.a[i].exp));
     free(d.a);
-    // каждое слагаемое умножаем на D отдельно, чтобы знаменатель
-    // сократился до раскрытия скобок
+    // умножаем на D по одному, чтобы всё сократилось
     Terms t = {0};
     sum_collect(&t, e, 1);
     Node *acc = node_num(0);

@@ -39,8 +39,7 @@ ZetaStatus zeta3(double eps, double *zeta, long *terms) {
     if (eps <= 0)
         return ZETA_BAD_ARG;
     char err[ERR_LEN];
-    // t это n-я производная G, делённая на n!; делим на n каждый шаг,
-    // чтобы факториал не переполнил double
+    // делим на n каждый шаг, чтобы n! не переполнил double
     Node *t = parse_expr("~ln(1-x)/(1-x)", err);
     Trie *vars = trie_new();
     trie_set(vars, "x", 0);

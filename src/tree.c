@@ -60,8 +60,7 @@ int is_num(const Node *e, double value) {
 }
 
 int tree_cmp(const Node *a, const Node *b) {
-    /* сравнение деревьев как strcmp, после сортировки одинаковые
-       выражения встают рядом */
+    /* сравнение деревьев, как strcmp */
     if (a == b)
         return 0;
     if (a == NULL)
